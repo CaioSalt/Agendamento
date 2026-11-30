@@ -41,10 +41,10 @@ Cliente ──> Site estático (GitHub Pages, branch main) ──> Firestore (pr
 - O agendamento é feito por **transação** do cliente: lê `ocupados/{id}`; se não existir, grava `ocupados` e `agendamentos`.
 
 ## Regras de segurança (resumo)
-- Barbeiro = `request.auth.uid` na lista da função `ehBarbeiro()`. Só estar logado não basta.
+- Barbeiro = `request.auth.uid` na lista da função `ehBarbeiro()` (hoje: conta do Caio, para suporte, e a do filho do Daniel, que usa o painel no dia a dia). Só estar logado não basta.
 - Cliente: cria `ocupados` (apenas `data` e `horario`, fora de `diasBloqueados`) e o `agendamentos` correspondente (`existsAfter`). Não lê agendamentos.
 - Barbeiro: lê, cancela e bloqueia (`ocupados` com `bloqueado: true`) e escreve `config/*`.
-- **Teste as regras no emulador antes de entregar** (Java existe no ambiente): `firebase-tools` + `@firebase/rules-unit-testing@6` com `firebase@13` (peer), e `firebase emulators:exec --only firestore`. Na última vez, 17 casos passaram.
+- **Teste as regras no emulador antes de entregar** (Java existe no ambiente): `firebase-tools` + `@firebase/rules-unit-testing@6` com `firebase@13` (peer), e `firebase emulators:exec --only firestore`. Na última vez, 22 casos passaram.
 
 ## Regras de negócio atuais (em `CONFIG`)
 - Domingo fechado (`diasFechados: [0]`).

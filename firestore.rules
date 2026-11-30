@@ -11,7 +11,10 @@ service cloud.firestore {
     // Para dar acesso a outro barbeiro, adicione o UID dele na lista.
     function ehBarbeiro() {
       return request.auth != null
-        && request.auth.uid in ['WGZjZEipUkbwOhK1yIfvnaGuZs52'];
+        && request.auth.uid in [
+          'WGZjZEipUkbwOhK1yIfvnaGuZs52', // Caio (suporte)
+          'n11rbFfFnPQTZpwIfXPAqHJxwWJ2'  // filho do Daniel
+        ];
     }
 
     function dataValida(d) {
