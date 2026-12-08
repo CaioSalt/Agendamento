@@ -35,7 +35,7 @@ const CONFIG = {
     { nome: "Tarde", inicio: "13:00", fim: "18:00" },
   ],
   intervalo: 30,                  // minutos por horário
-  diasParaAgendar: 14,
+  diasParaAgendar: 2,             // hoje e amanhã (só dias de atendimento)
   servicos: [
     { nome: "Corte Masculino", preco: 35 },  // preco: null esconde o preço
     { nome: "Barba", preco: 25 },

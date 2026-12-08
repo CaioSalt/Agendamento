@@ -20,14 +20,16 @@ const CONFIG = {
   // Duração de cada horário, em minutos
   intervalo: 30,
 
-  // Quantos dias à frente o cliente pode escolher
-  diasParaAgendar: 14,
+  // Quantos dias aparecem para o cliente escolher (contando só dias de atendimento).
+  // 2 = hoje e amanhã. Domingo não conta; se hoje já encerrou, começa no próximo dia.
+  diasParaAgendar: 2,
 
   // Serviços e preços. Use preco: null para não mostrar o preço.
   servicos: [
     { nome: "Corte Masculino", preco: null },
     { nome: "Corte Feminino", preco: null },
     { nome: "Barba", preco: null },
+    { nome: "Corte + Barba", preco: null },
   ],
 
   // Informações da barbearia mostradas no site. Deixe "" para esconder.

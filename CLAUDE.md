@@ -49,8 +49,8 @@ Cliente ──> Site estático (GitHub Pages, branch main) ──> Firestore (pr
 ## Regras de negócio atuais (em `CONFIG`)
 - Domingo fechado (`diasFechados: [0]`).
 - Sábado **por ordem de chegada** (`diasOrdemDeChegada: [6]`): o dia aparece na lista com o aviso no lugar dos horários e não aceita agendamento.
-- Horários das 08:00 às 11:00 e das 13:00 às 18:00, de 30 em 30 minutos, até 14 dias à frente.
-- Serviços sem preço (`preco: null`), porque na cidade não é costume mostrar preço.
+- Horários das 08:00 às 11:00 e das 13:00 às 18:00, de 30 em 30 minutos. O cliente só vê **2 dias de atendimento** (`diasParaAgendar: 2`, normalmente hoje e amanhã), a pedido do barbeiro, para ninguém marcar com muita antecedência.
+- Serviços: Corte Masculino, Corte Feminino, Barba e Corte + Barba. Todos ocupam um horário de 30 minutos e aparecem sem preço (`preco: null`), porque na cidade não é costume mostrar preço.
 - O endereço em texto ainda está vazio; o botão "Como chegar" usa o link do Google Maps em `barbearia.mapa`.
 
 ## Avisador (VPS)
