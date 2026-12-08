@@ -290,7 +290,7 @@ body {
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
 }
-.dias .chip { flex: 0 0 74px; scroll-snap-align: start; }
+.dias .chip { flex: 1 0 74px; scroll-snap-align: start; }
 .dias .chip span { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 4px; }
 .dias small { color: var(--texto-suave); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
 .dias strong { font-family: var(--fonte-titulo); font-size: 1.5rem; line-height: 1.1; }
