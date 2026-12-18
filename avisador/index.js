@@ -10,6 +10,8 @@
 //   NUMERO_AVISADOR   número do chip que ENVIA     (ex.: 5528999103900)
 //   PASTA_SESSAO      onde guardar o login do WhatsApp
 //   GOOGLE_APPLICATION_CREDENTIALS  caminho da chave do Firebase (JSON)
+//   HEALTHCHECK_URL   (opcional) link de ping do Healthchecks.io: se os sinais
+//                     pararem, o Caio recebe um e-mail avisando que algo deu errado
 // ==========================================================
 
 import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "baileys";
@@ -23,6 +25,7 @@ import { montarMensagem } from "./mensagem.js";
 const NUMERO_BARBEIRO = apenasDigitos(process.env.NUMERO_BARBEIRO);
 const NUMERO_AVISADOR = apenasDigitos(process.env.NUMERO_AVISADOR);
 const PASTA_SESSAO = process.env.PASTA_SESSAO || "./sessao";
+const HEALTHCHECK_URL = (process.env.HEALTHCHECK_URL || "").trim();
 
 // Agendamentos criados até 12 horas antes de o avisador ligar também são avisados
 // (cobre o caso de a VPS ter ficado fora do ar), mas sem mandar o histórico inteiro.
@@ -38,6 +41,38 @@ function log(...args) {
 
 if (NUMERO_BARBEIRO.length < 12 || NUMERO_AVISADOR.length < 12) {
   log("ERRO: configure NUMERO_BARBEIRO e NUMERO_AVISADOR com 55 + DDD + número (ex.: 5528999103900).");
+  process.exit(1);
+}
+
+// ---------- Sinal de vida (Healthchecks.io) ----------
+// A cada 5 minutos, se o WhatsApp estiver conectado, avisa o Healthchecks.io
+// que está tudo bem. Se os sinais pararem (WhatsApp desconectou, avisador
+// travou, VPS caiu...), o Healthchecks.io manda um e-mail.
+// Em problemas graves, mandamos também um sinal de "falha" na hora.
+
+const INTERVALO_SINAL_MS = 5 * 60 * 1000;
+let sinalFalhando = false; // para não encher o log se a internet cair
+
+async function sinalDeVida(tipo = "", mensagem = "") {
+  if (!HEALTHCHECK_URL) return;
+  const url = HEALTHCHECK_URL.replace(/\/+$/, "") + tipo; // tipo: "" (ok) ou "/fail"
+  try {
+    const resposta = await fetch(url, {
+      method: "POST",
+      body: mensagem,
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+    if (sinalFalhando) log("Sinal de vida voltou a funcionar.");
+    sinalFalhando = false;
+  } catch (erro) {
+    if (!sinalFalhando) log("Aviso: não consegui mandar o sinal de vida:", erro.message);
+    sinalFalhando = true;
+  }
+}
+
+if (HEALTHCHECK_URL && !HEALTHCHECK_URL.startsWith("https://")) {
+  log("ERRO: HEALTHCHECK_URL precisa começar com https://");
   process.exit(1);
 }
 
@@ -116,6 +151,7 @@ async function conectarWhatsApp() {
       conectado = true;
       log("WhatsApp conectado!");
       await descobrirBarbeiro();
+      if (jidBarbeiro) sinalDeVida();
       if (acabouDeParear && jidBarbeiro) {
         acabouDeParear = false;
         await enviar("✅ Avisador da Barbearia conectado!\nA partir de agora os novos agendamentos chegam aqui. 💈");
@@ -130,6 +166,7 @@ async function conectarWhatsApp() {
         // O aparelho foi desconectado pelo celular: apaga a sessão e espera.
         log("O WhatsApp foi DESCONECTADO pelo celular.");
         log("Para conectar de novo, rode:  systemctl restart avisador");
+        sinalDeVida("/fail", "O WhatsApp do chip foi DESCONECTADO. Os avisos pararam. Use a ação 'reconectar WhatsApp'.");
         await limparSessao();
         return;
       }
@@ -161,6 +198,7 @@ async function descobrirBarbeiro() {
       log("Avisos serão enviados para:", NUMERO_BARBEIRO);
     } else {
       log(`ERRO: o número ${NUMERO_BARBEIRO} não tem WhatsApp. Confira o NUMERO_BARBEIRO no config.env.`);
+      sinalDeVida("/fail", "O número do barbeiro configurado não tem WhatsApp. Confira o NUMERO_BARBEIRO no config.env.");
     }
   } catch (erro) {
     log("ERRO ao procurar o número do barbeiro:", erro.message);
@@ -208,6 +246,12 @@ process.on("unhandledRejection", falhaGrave);
 // Se algo falhou, tenta de novo a cada minuto.
 setInterval(processarPendentes, 60 * 1000);
 
+// Sinal de vida: só quando dá para avisar o barbeiro de verdade.
+setInterval(() => {
+  if (conectado && jidBarbeiro) sinalDeVida();
+}, INTERVALO_SINAL_MS);
+
 log("Iniciando o avisador…");
+log(HEALTHCHECK_URL ? "Sinal de vida ligado (Healthchecks.io)." : "Sinal de vida desligado (sem HEALTHCHECK_URL).");
 ouvirAgendamentos();
 conectarWhatsApp().catch(falhaGrave);

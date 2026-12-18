@@ -24,6 +24,22 @@ Na VPS ficam também, **fora do Git**:
 - `/opt/avisador/chave-firebase.json`: chave de administrador do Firebase. **É secreta.**
 - `/opt/avisador/sessao/`: o login do WhatsApp. **É secreto**: quem tem essa pasta controla o WhatsApp do chip.
 
+## Alerta por e-mail se der problema (Healthchecks.io)
+
+Opcional, mas recomendado. Com o WhatsApp conectado, o avisador manda um "estou vivo" para o [Healthchecks.io](https://healthchecks.io) a cada 5 minutos. Se os sinais pararem, você recebe um e-mail. Isso acontece quando o WhatsApp desconecta, o avisador trava ou a VPS cai. Se o WhatsApp for desconectado pelo celular, o aviso de falha é enviado na hora.
+
+1. Crie uma conta grátis no Healthchecks.io e um check com:
+   - **Period:** 5 minutes
+   - **Grace time:** 10 minutes
+2. Copie o link de ping (`https://hc-ping.com/...`). **Ele é secreto:** não coloque no GitHub.
+3. Na VPS, adicione o link ao `config.env` e reinicie:
+   ```bash
+   echo 'HEALTHCHECK_URL=https://hc-ping.com/SEU-CODIGO' >> /opt/avisador/config.env && systemctl restart avisador
+   ```
+4. No log deve aparecer `Sinal de vida ligado (Healthchecks.io).` e, no site do Healthchecks, o check fica verde.
+
+Sem o `HEALTHCHECK_URL`, o avisador funciona normalmente, só que sem o alerta.
+
 ## Comandos do dia a dia (na VPS)
 
 ```bash
