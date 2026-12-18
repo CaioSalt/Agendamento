@@ -59,6 +59,8 @@ Cliente ──> Site estático (GitHub Pages, branch main) ──> Firestore (pr
 - Conexão por **código de pareamento**: exige `browser: Browsers.macOS("Chrome")`. Com nome personalizado, o WhatsApp recusa.
 - Ao ligar, avisa os agendamentos de até 12 horas atrás que tenham `avisado != true`. Agendamentos antigos sem `criadoEm` são ignorados.
 - Use sempre um **chip dedicado**. Não mande mensagem para muitos números diferentes (por exemplo, lembrete para clientes), porque aumenta o risco de banimento. Para isso, o caminho é a API oficial da Meta.
+- **Sinal de vida:** com `HEALTHCHECK_URL` no `config.env`, o avisador pinga o Healthchecks.io a cada 5 minutos, só quando o WhatsApp está conectado e o número do barbeiro foi encontrado. Ao desconectar (`loggedOut`), manda `/fail` na hora. O Caio recebe os alertas por e-mail. O link é secreto: fica só na VPS.
+- O Caio administra a VPS pelo **Aino**, um app desktop feito por ele que conecta por SSH e não roda nada na VPS. As ações salvas no Aino incluem status, logs, reiniciar, atualizar e reconectar o WhatsApp do avisador.
 - Para atualizar: `git pull`, `npm ci --omit=dev` e `systemctl restart avisador`.
 
 ## Ao mudar algo, lembrar de
