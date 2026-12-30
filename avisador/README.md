@@ -17,12 +17,41 @@ Site ──> Firebase ──> Avisador (VPS) ──> WhatsApp do chip ──> Wh
 |---|---|
 | `index.js` | O avisador |
 | `mensagem.js` | Texto da mensagem (pode personalizar) |
+| `painel.js` | Menu do painel pelo WhatsApp |
 | `avisador.service` | Configuração para rodar como serviço no Linux (systemd) |
 
 Na VPS ficam também, **fora do Git**:
 - `/opt/avisador/config.env`: os números de telefone.
 - `/opt/avisador/chave-firebase.json`: chave de administrador do Firebase. **É secreta.**
 - `/opt/avisador/sessao/`: o login do WhatsApp. **É secreto**: quem tem essa pasta controla o WhatsApp do chip.
+
+## Painel pelo WhatsApp
+
+Os números autorizados mandam **`painel`** para o número do avisador e recebem um menu:
+
+```
+1 - Ver agendamentos de hoje
+2 - Ver agendamentos do próximo dia
+3 - Fechar o dia de hoje
+4 - Fechar o próximo dia
+5 - Fechar um ou mais horários
+6 - Reabrir dia ou horário
+7 - Pausar / retomar TODOS os agendamentos
+0 - Sair
+```
+
+- Faz o mesmo que a aba **Folgas** e o botão **Fechar loja** do painel do site. As mudanças aparecem nos dois lugares.
+- Usa a mesma configuração do site (`js/comum.js`): domingo fechado, sábado por ordem de chegada, horários.
+- Antes de fechar um dia com clientes, mostra a lista e pede confirmação. Os clientes **não** são avisados nem cancelados.
+- Na hora de reabrir, só apaga **bloqueios**, nunca o horário de um cliente.
+- Um menu esquecido expira em 5 minutos.
+- Números **não autorizados** não recebem resposta. O log anota `Mensagem ignorada` com os 4 últimos dígitos.
+- O código fica em `painel.js`, separado do WhatsApp, para dar para testar as conversas com o emulador do Firestore.
+
+**Quem pode usar:** a variável `NUMEROS_AUTORIZADOS` no `config.env`, com os números separados por vírgula (55 + DDD + número). Sem ela, só o `NUMERO_BARBEIRO` pode usar.
+```bash
+echo 'NUMEROS_AUTORIZADOS=5528999999999,5528988888888,5528977777777' >> /opt/avisador/config.env && systemctl restart avisador
+```
 
 ## Alerta por e-mail se der problema (Healthchecks.io)
 
