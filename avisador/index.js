@@ -12,6 +12,8 @@
 //   GOOGLE_APPLICATION_CREDENTIALS  caminho da chave do Firebase (JSON)
 //   HEALTHCHECK_URL   (opcional) link de ping do Healthchecks.io: se os sinais
 //                     pararem, o Caio recebe um e-mail avisando que algo deu errado
+//   NUMEROS_AUTORIZADOS (opcional) números que podem usar o painel pelo WhatsApp,
+//                     separados por vírgula. Sem ela, só o NUMERO_BARBEIRO.
 // ==========================================================
 
 import makeWASocket, { Browsers, DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from "baileys";
@@ -21,11 +23,16 @@ import { readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import pino from "pino";
 import { montarMensagem } from "./mensagem.js";
+import { carregarRegrasDoSite, criarPainel, usuarioDoJid, variantesDoNumero } from "./painel.js";
 
 const NUMERO_BARBEIRO = apenasDigitos(process.env.NUMERO_BARBEIRO);
 const NUMERO_AVISADOR = apenasDigitos(process.env.NUMERO_AVISADOR);
 const PASTA_SESSAO = process.env.PASTA_SESSAO || "./sessao";
 const HEALTHCHECK_URL = (process.env.HEALTHCHECK_URL || "").trim();
+const NUMEROS_AUTORIZADOS = (process.env.NUMEROS_AUTORIZADOS || process.env.NUMERO_BARBEIRO || "")
+  .split(",")
+  .map(apenasDigitos)
+  .filter((n) => n.length >= 12);
 
 // Agendamentos criados até 12 horas antes de o avisador ligar também são avisados
 // (cobre o caso de a VPS ter ficado fora do ar), mas sem mandar o histórico inteiro.
@@ -81,6 +88,13 @@ if (HEALTHCHECK_URL && !HEALTHCHECK_URL.startsWith("https://")) {
 initializeApp({ credential: applicationDefault() });
 const db = getFirestore();
 
+// Painel pelo WhatsApp: usa a mesma configuração do site (js/comum.js).
+const regras = carregarRegrasDoSite(new URL("../js/comum.js", import.meta.url));
+const painel = criarPainel({ db, regras, log });
+
+// Todas as formas como os números autorizados podem aparecer no WhatsApp.
+const autorizados = new Set(NUMEROS_AUTORIZADOS.flatMap(variantesDoNumero));
+
 const pendentes = new Map(); // id do agendamento -> dados
 let processando = false;
 
@@ -128,6 +142,10 @@ async function conectarWhatsApp() {
   });
 
   sock.ev.on("creds.update", saveCreds);
+  sock.ev.on("messages.upsert", ({ messages, type }) => {
+    if (type !== "notify") return; // só mensagens novas (não o histórico)
+    messages.forEach((msg) => receberMensagem(msg).catch((erro) => log("ERRO no painel do WhatsApp:", erro.message)));
+  });
 
   let codigoPedido = false;
   sock.ev.on("connection.update", async ({ connection, lastDisconnect, qr }) => {
@@ -174,6 +192,55 @@ async function conectarWhatsApp() {
       setTimeout(() => conectarWhatsApp().catch(falhaGrave), 5000);
     }
   });
+}
+
+// ---------- Painel pelo WhatsApp ----------
+
+// Descobre o número de quem mandou e confere se está autorizado.
+// O WhatsApp às vezes identifica a pessoa por um código ("@lid") em vez do
+// número; nesse caso perguntamos à biblioteca qual é o número.
+async function quemMandou(chave) {
+  const candidatos = [chave.remoteJid, chave.remoteJidAlt].filter(Boolean);
+  if (chave.remoteJid?.endsWith("@lid") && !chave.remoteJidAlt) {
+    try {
+      const numero = await sock.signalRepository?.lidMapping?.getPNForLID(chave.remoteJid);
+      if (numero) candidatos.push(numero);
+    } catch {
+      // sem o número, trata como não autorizado
+    }
+  }
+  for (const jid of candidatos) {
+    const usuario = usuarioDoJid(jid);
+    if (autorizados.has(usuario)) return variantesDoNumero(usuario).sort()[0]; // mesma chave para as duas formas do número
+  }
+  return null;
+}
+
+async function receberMensagem(msg) {
+  const jid = msg.key?.remoteJid;
+  if (!msg.message || msg.key.fromMe || !jid) return;
+  if (jid.endsWith("@g.us") || jid.endsWith("@broadcast") || jid.endsWith("@newsletter")) return; // grupos, status, canais
+
+  const texto = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+  if (!texto.trim()) return;
+
+  const quem = await quemMandou(msg.key);
+  if (!quem) {
+    // Número não autorizado: não responde nada (só anota no log, com os 4 últimos dígitos).
+    log(`Mensagem ignorada: número não autorizado (...${usuarioDoJid(msg.key.remoteJidAlt || jid).slice(-4)}).`);
+    return;
+  }
+
+  let resposta;
+  try {
+    resposta = await painel.responder(quem, texto);
+  } catch (erro) {
+    log("ERRO no painel do WhatsApp:", erro.message);
+    resposta = "Deu um erro aqui. 😕 Tente de novo em instantes.";
+  }
+  if (!resposta) return;
+  await new Promise((r) => setTimeout(r, 800)); // pausa curta, como uma pessoa respondendo
+  await sock.sendMessage(jid, { text: resposta });
 }
 
 // Apaga o login salvo (o conteúdo da pasta, não a pasta em si: o serviço
@@ -253,5 +320,6 @@ setInterval(() => {
 
 log("Iniciando o avisador…");
 log(HEALTHCHECK_URL ? "Sinal de vida ligado (Healthchecks.io)." : "Sinal de vida desligado (sem HEALTHCHECK_URL).");
+log(`Painel pelo WhatsApp: ${NUMEROS_AUTORIZADOS.length} número(s) autorizado(s).`);
 ouvirAgendamentos();
 conectarWhatsApp().catch(falhaGrave);
