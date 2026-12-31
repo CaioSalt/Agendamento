@@ -204,14 +204,19 @@ function lerFormulario() {
   };
 }
 
+// O WhatsApp é opcional, mas se for preenchido precisa ter DDD + número (10 ou 11 dígitos).
+function telefoneIncompleto(digitos) {
+  return digitos.length > 0 && (digitos.length < 10 || digitos.length > 11);
+}
+
 function problemaNoFormulario(d) {
   if (!lojaDisponivel) return "Os agendamentos estão pausados no momento.";
-  if (!d.servico) return "Escolha um serviço.";
-  if (!d.data) return "Escolha um dia.";
+  if (!d.servico) return "Para confirmar, escolha o serviço (passo 1).";
+  if (!d.data) return "Para confirmar, escolha o dia (passo 2).";
   if (ehOrdemDeChegada(d.data)) return "Neste dia o atendimento é por ordem de chegada, sem agendamento.";
-  if (!d.horario) return "Escolha um horário.";
-  if (d.nome.length < 2) return "Digite seu nome.";
-  if (d.telefone && (d.telefone.length < 10 || d.telefone.length > 11)) return "WhatsApp inválido. Use DDD + número.";
+  if (!d.horario) return "Para confirmar, escolha o horário (passo 3).";
+  if (d.nome.length < 2) return "Para confirmar, digite seu nome (passo 4).";
+  if (telefoneIncompleto(d.telefone)) return "O WhatsApp está incompleto: coloque o DDD + número ou deixe o campo em branco.";
   return null;
 }
 
@@ -224,7 +229,20 @@ function atualizarResumo() {
   } else {
     resumo.hidden = true;
   }
-  $("btnConfirmar").disabled = problemaNoFormulario(d) !== null;
+
+  // Botão cinza? Explica embaixo dele o que está faltando.
+  const problema = problemaNoFormulario(d);
+  $("btnConfirmar").disabled = problema !== null;
+  $("falta").textContent = problema || "";
+  $("falta").hidden = !problema;
+
+  // WhatsApp incompleto: borda vermelha e exemplo, mas só depois que a
+  // pessoa sai do campo (para não "brigar" enquanto ela ainda digita).
+  const campo = $("telefone");
+  const marcar = telefoneIncompleto(d.telefone) && document.activeElement !== campo;
+  campo.classList.toggle("invalida", marcar);
+  campo.setAttribute("aria-invalid", String(marcar));
+  $("ajudaTelefone").hidden = !marcar;
 }
 
 function mostrarErro(msg) {
@@ -370,6 +388,8 @@ form.addEventListener("submit", confirmar);
 $("telefone").addEventListener("input", (e) => {
   e.target.value = formatarTelefone(e.target.value);
 });
+$("telefone").addEventListener("blur", atualizarResumo);
+$("telefone").addEventListener("focus", atualizarResumo);
 $("btnNovo").addEventListener("click", novoAgendamento);
 
 montarServicos();

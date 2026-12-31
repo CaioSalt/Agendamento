@@ -68,14 +68,16 @@
           </div>
           <div class="campo">
             <label for="telefone">WhatsApp <em>(opcional)</em></label>
-            <input class="entrada" type="tel" id="telefone" name="telefone" inputmode="numeric" autocomplete="tel" placeholder="(00) 00000-0000">
+            <input class="entrada" type="tel" id="telefone" name="telefone" inputmode="numeric" autocomplete="tel" placeholder="(00) 00000-0000" aria-describedby="ajudaTelefone">
+            <p class="ajuda-campo" id="ajudaTelefone" hidden>Coloque o DDD + número, ex.: (28) 99999-9999. Ou deixe em branco.</p>
           </div>
         </div>
 
         <div class="resumo" id="resumo" hidden></div>
         <p class="erro" id="erro" role="alert" hidden></p>
 
-        <button class="botao" type="submit" id="btnConfirmar" disabled>Confirmar agendamento</button>
+        <button class="botao" type="submit" id="btnConfirmar" disabled aria-describedby="falta">Confirmar agendamento</button>
+        <p class="falta" id="falta" aria-live="polite" hidden></p>
       </form>
     </section>
 
