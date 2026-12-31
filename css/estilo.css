@@ -332,6 +332,11 @@ body {
 }
 .entrada::placeholder { color: #6f6c67; }
 .entrada:focus { outline: none; border-color: var(--coral); box-shadow: 0 0 0 3px var(--coral-suave); }
+.entrada.invalida { border-color: #ff8f78; box-shadow: 0 0 0 3px var(--coral-suave); }
+.ajuda-campo { margin: 6px 0 0; color: #ff9a84; font-size: 0.85rem; }
+
+/* Texto embaixo do botão cinza explicando o que falta */
+.falta { margin: 10px 0 0; color: var(--texto-suave); font-size: 0.9rem; text-align: center; }
 
 /* ---------- Mensagens ---------- */
 
